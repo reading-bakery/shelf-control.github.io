@@ -2,35 +2,102 @@ document.addEventListener("DOMContentLoaded", () => {
   const container = document.querySelector(".lesejahr-archiv");
   const csvUrl =
     "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXx02YVtknMhVpTr2xZL6jVSdCZs4WN4xN98xmeG19i47mqGn3Qlt8vmqsJ_KG76_TNsO0yX0FBEck/pub?gid=158437862&single=true&output=csv";
+  const abortedCsvUrl =
+    "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXx02YVtknMhVpTr2xZL6jVSdCZs4WN4xN98xmeG19i47mqGn3Qlt8vmqsJ_KG76_TNsO0yX0FBEck/pub?gid=1684516782&single=true&output=csv";
 
   async function loadCSV(url) {
-    const response = await fetch(url);
+    const bustUrl = `${url}${url.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+    const response = await fetch(bustUrl, { cache: "no-store" });
     const text = await response.text();
     return parseCSV(text);
   }
 
+  function splitCSVLine(line) {
+    const result = [];
+    let current = "";
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+      const char = line[i];
+      if (char === '"') {
+        if (inQuotes && line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (char === "," && !inQuotes) {
+        result.push(current.trim());
+        current = "";
+      } else {
+        current += char;
+      }
+    }
+    result.push(current.trim());
+    return result;
+  }
+
   function parseCSV(text) {
-    const lines = text.trim().split("\n");
-    const headers = lines.shift().split(",");
-    return lines.map(line => {
-      const values = line.split(",");
-      const obj = {};
-      headers.forEach((header, i) => {
-        obj[header.trim()] = values[i]?.trim();
+    const lines = text.trim().split(/\r?\n/);
+    const headers = splitCSVLine(lines.shift()).map(h => h.replace(/^"|"$/g, "").trim());
+    return lines
+      .filter(line => line.trim() !== "")
+      .map(line => {
+        const values = splitCSVLine(line).map(v => v.replace(/^"|"$/g, "").trim());
+        const obj = {};
+        headers.forEach((header, i) => {
+          obj[header] = values[i] || "";
+        });
+        return obj;
       });
-      return obj;
+  }
+
+  function normalizeTitle(title) {
+    return (title || "").trim().toLowerCase();
+  }
+
+  function extractYear(row) {
+    const dateStr = row['Datum "beendet"'] || row["Datum beendet"] || row.Zeitstempel || "";
+    const match = dateStr.match(/\b(20\d{2})\b/);
+    return match ? match[1] : "";
+  }
+
+  function buildAbortedSet(responsesData) {
+    const abortedKeys = new Set();
+    responsesData.forEach(row => {
+      const fazit = (row.Fazit || "").trim().toLowerCase();
+      if (fazit === "abgebrochen") {
+        const title = normalizeTitle(row.Buch || row.Titel);
+        const year = extractYear(row);
+        if (title) {
+          if (year) abortedKeys.add(`${year}::${title}`);
+          abortedKeys.add(`*::${title}`);
+        }
+      }
     });
+    return abortedKeys;
   }
 
   function isAbortedMonth(month) {
     return (month || "").trim().toLowerCase() === "abgebrochen";
   }
 
+  function isAbortedBook(book, year, month, abortedKeys) {
+    if (isAbortedMonth(month) || isAbortedMonth(book.Monat)) return true;
+
+    const title = normalizeTitle(book.Buch || book.Titel);
+    if (!title) return false;
+
+    return abortedKeys.has(`${year}::${title}`) || abortedKeys.has(`*::${title}`);
+  }
+
   function groupByYearMonth(data) {
     const grouped = {};
     data.forEach(item => {
-      const year = item.Jahr || "Unbekannt";
-      const month = item.Monat || "Unbekannt";
+      if (!item.Buch && !item.Cover) return;
+
+      const year = (item.Jahr || "Unbekannt").trim();
+      const month = (item.Monat || "Unbekannt").trim();
       if (!grouped[year]) grouped[year] = {};
       if (!grouped[year][month]) grouped[year][month] = [];
       grouped[year][month].push(item);
@@ -50,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const fullStars = Math.floor(sterne);
     const halfStar = sterne % 1 >= 0.5;
     const maxStars = 5;
-    const starSizePx = Math.min((coverWidthPx - (maxStars - 1) * 2) / maxStars * 1.25, 20);
+    const starSizePx = Math.min(((coverWidthPx - (maxStars - 1) * 2) / maxStars) * 1.25, 20);
 
     for (let i = 0; i < fullStars; i++) {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -82,7 +149,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return container;
   }
 
-  function renderYears(groupedData) {
+  function renderYears(groupedData, abortedKeys) {
     container.innerHTML = "";
     const years = Object.keys(groupedData).sort((a, b) => b - a);
 
@@ -90,7 +157,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const yearDiv = document.createElement("div");
       yearDiv.classList.add("lesejahr");
 
-      // Header-Container mit Jahreszahl und Statistiken
       const yearHeader = document.createElement("div");
       yearHeader.classList.add("jahr-header-container");
 
@@ -98,19 +164,21 @@ document.addEventListener("DOMContentLoaded", () => {
       titleSpan.textContent = year;
       yearHeader.appendChild(titleSpan);
 
-      // Statistiken nur für beendete Bücher (ohne "Abgebrochen") berechnen
-      let totalBooks = 0;
+      // Gesamtzahl minus abgebrochene Bücher sowie Sterne-Durchschnitt berechnen
+      let rawTotal = 0;
+      let abortedCount = 0;
       let totalStars = 0;
       let starCount = 0;
       const months = groupedData[year];
 
       for (const month in months) {
-        if (isAbortedMonth(month)) continue;
-
         months[month].forEach(book => {
-          if (isAbortedMonth(book.Monat)) return;
+          rawTotal++;
+          if (isAbortedBook(book, year, month, abortedKeys)) {
+            abortedCount++;
+            return;
+          }
 
-          totalBooks++;
           const sterne = parseFloat(book.Sterne?.replace(",", ".")) || 0;
           if (sterne > 0) {
             totalStars += sterne;
@@ -119,12 +187,13 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
 
+      const totalBooks = rawTotal - abortedCount;
       const avgStars = starCount > 0 ? (totalStars / starCount).toFixed(2).replace(".", ",") : "–";
 
       const statsDiv = document.createElement("div");
       statsDiv.classList.add("jahr-stats");
       statsDiv.innerHTML = `
-        <span class="stat-badge">📚 ${totalBooks} ${totalBooks === 1 ? 'Buch' : 'Bücher'}</span>
+        <span class="stat-badge">📚 ${totalBooks} ${totalBooks === 1 ? "Buch" : "Bücher"}</span>
         <span class="stat-badge">⭐ ${avgStars}</span>
       `;
       yearHeader.appendChild(statsDiv);
@@ -146,7 +215,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const booksToShow = isAbortedMonth(month)
           ? months[month]
-          : months[month].filter(book => !isAbortedMonth(book.Monat));
+          : months[month].filter(book => !isAbortedBook(book, year, month, abortedKeys));
 
         booksToShow.forEach(book => {
           const coverDiv = document.createElement("div");
@@ -200,9 +269,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function init() {
-    const data = await loadCSV(csvUrl);
-    const groupedData = groupByYearMonth(data);
-    renderYears(groupedData);
+    const [archiveData, responsesData] = await Promise.all([
+      loadCSV(csvUrl),
+      loadCSV(abortedCsvUrl)
+    ]);
+    const abortedKeys = buildAbortedSet(responsesData);
+    const groupedData = groupByYearMonth(archiveData);
+    renderYears(groupedData, abortedKeys);
   }
 
   init();

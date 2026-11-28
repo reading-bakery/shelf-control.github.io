@@ -44,7 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const results = Papa.parse(csvText, { header: false });
       const data = results.data;
 
-      let totalBooks2026 = 0;
+      let rawTotal2026 = 0;
+      let abortedCount2026 = 0;
       let totalStars2026 = 0;
       let starCount2026 = 0;
 
@@ -59,10 +60,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!coverUrl) continue;
 
         let monatName = null;
+        let isAborted = false;
         let isValid = false;
 
         if (fazit === 'abgebrochen') {
           monatName = 'Abgebrochen';
+          isAborted = true;
           isValid = true;
         } else {
           const monatNum = parseInt(monatRaw, 10);
@@ -74,20 +77,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isValid) {
           monate[monatName].push(coverUrl);
-          totalBooks2026++;
+          rawTotal2026++;
 
-          const sterneRaw = row[18]?.trim();
-          if (sterneRaw) {
-            const sterne = parseFloat(sterneRaw.replace(',', '.'));
-            if (!isNaN(sterne) && sterne > 0) {
-              totalStars2026 += sterne;
-              starCount2026++;
+          if (isAborted) {
+            abortedCount2026++;
+          } else {
+            const sterneRaw = row[18]?.trim();
+            if (sterneRaw) {
+              const sterne = parseFloat(sterneRaw.replace(',', '.'));
+              if (!isNaN(sterne) && sterne > 0) {
+                totalStars2026 += sterne;
+                starCount2026++;
+              }
             }
           }
         }
       }
 
-      // Statistiken für 2026 in den HTML-Header einfügen
+      const totalBooks2026 = rawTotal2026 - abortedCount2026;
+
+      // Statistiken für 2026 (nur beendete Bücher) in den HTML-Header einfügen
       const avgStars2026 = starCount2026 > 0 ? (totalStars2026 / starCount2026).toFixed(2).replace('.', ',') : '–';
       const container2026 = document.getElementById('jahr-2026-container');
       if (container2026) {
