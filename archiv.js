@@ -22,6 +22,10 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function isAbortedMonth(month) {
+    return (month || "").trim().toLowerCase() === "abgebrochen";
+  }
+
   function groupByYearMonth(data) {
     const grouped = {};
     data.forEach(item => {
@@ -94,14 +98,18 @@ document.addEventListener("DOMContentLoaded", () => {
       titleSpan.textContent = year;
       yearHeader.appendChild(titleSpan);
 
-      // Statistiken berechnen (Bücheranzahl & Durchschnittssterne)
+      // Statistiken nur für beendete Bücher (ohne "Abgebrochen") berechnen
       let totalBooks = 0;
       let totalStars = 0;
       let starCount = 0;
       const months = groupedData[year];
 
       for (const month in months) {
+        if (isAbortedMonth(month)) continue;
+
         months[month].forEach(book => {
+          if (isAbortedMonth(book.Monat)) return;
+
           totalBooks++;
           const sterne = parseFloat(book.Sterne?.replace(",", ".")) || 0;
           if (sterne > 0) {
@@ -136,7 +144,11 @@ document.addEventListener("DOMContentLoaded", () => {
         collapseDiv.style.gap = "10px";
         collapseDiv.style.marginTop = "5px";
 
-        months[month].forEach(book => {
+        const booksToShow = isAbortedMonth(month)
+          ? months[month]
+          : months[month].filter(book => !isAbortedMonth(book.Monat));
+
+        booksToShow.forEach(book => {
           const coverDiv = document.createElement("div");
           coverDiv.classList.add("cover-container");
           coverDiv.style.display = "flex";
