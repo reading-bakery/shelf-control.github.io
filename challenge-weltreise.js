@@ -82,6 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
         "Schweden": "<img src='flags/se.svg' class='weltreise-flagge-img' alt='Schweden'>",
         "Serbien": "<img src='flags/rs.svg' class='weltreise-flagge-img' alt='Serbien'>",
         "Spanien": "<img src='flags/es.svg' class='weltreise-flagge-img' alt='Spanien'>",
+        "Sudan": "<img src='flags/sd.svg' class='weltreise-flagge-img' alt='Sudan'>",
         "Südafrika": "<img src='flags/za.svg' class='weltreise-flagge-img' alt='Südafrika'>",
         "Südkorea": "<img src='flags/kr.svg' class='weltreise-flagge-img' alt='Südkorea'>",
         "Tansania": "<img src='flags/tz.svg' class='weltreise-flagge-img' alt='Tansania'>",
