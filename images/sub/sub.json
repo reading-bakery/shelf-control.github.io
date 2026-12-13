@@ -1,10 +1,6 @@
 {
   "books": [
     {
-      "isbn": "9798892423298",
-      "cover": "a-dark-and-secret-magic.jpeg"
-    },
-    {
       "isbn": "978-3-7466-4094-5, 9783746640945",
       "cover": "agatha-christie-2.jpg"
     },
@@ -509,10 +505,6 @@
       "cover": "mansfield-park.jpg"
     },
     {
-      "isbn": "978-3-596-70849-9, 9783596708499",
-      "cover": "marschlande.jpg"
-    },
-    {
       "isbn": "978-3-7306-1516-4, 9783730615164",
       "cover": "mein-bericht-aus-dem-spanischen-buergerkrieg.jpg"
     },
@@ -833,11 +825,7 @@
       "cover": "schwanentage.jpg"
     },
     {
-      "isbn": "9783404196500",
-      "cover": "seltsame-bilder.jpg"
-    },
-    {
-      "isbn": "978-3-910372-66-5",
+      "isbn": "9783910372665",
       "cover": "der-morgen-gehoert-uns.jpg"
     }
   ]
