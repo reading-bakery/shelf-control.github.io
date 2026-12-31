@@ -6,7 +6,7 @@
   'use strict';
 
   const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXx02YVtknMhVpTr2xZL6jVSdCZs4WN4xN98xmeG19i47mqGn3Qlt8vmqsJ_KG76_TNsO0yX0FBEck/pub?gid=62129941&single=true&output=csv";
-  const GOAL = 15000;
+  const GOAL = 16000;
   const TARGET_CIRCLE_ID = 'minutes-circle';
   const TARGET_GRAPH_ID = 'minutes-graph';
 

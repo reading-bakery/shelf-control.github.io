@@ -44,7 +44,7 @@ async function loadAndDrawChart() {
 
         fill: false,
         tension: 0.4,
-        hidden: year !== '2026',
+        hidden: year !== '2027',
 
         pointRadius: ctx => {
           const i = ctx.dataIndex;

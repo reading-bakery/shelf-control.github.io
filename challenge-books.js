@@ -7,7 +7,7 @@
   'use strict';
 
   const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXx02YVtknMhVpTr2xZL6jVSdCZs4WN4xN98xmeG19i47mqGn3Qlt8vmqsJ_KG76_TNsO0yX0FBEck/pub?gid=62129941&single=true&output=csv";
-  const GOAL = 90;
+  const GOAL = 95;
   const TARGET_GRAPH_ID = 'books-graph';
   const TARGET_CIRCLE_ID = 'books-circle';
 
