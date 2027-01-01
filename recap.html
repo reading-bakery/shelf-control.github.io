@@ -43,6 +43,8 @@
 <script src="charts-fazit.js" defer></script>
 <script src="charts-format.js" defer></script>
 <script src="charts-gender.js" defer></script>
+<script src="charts-gespart.js" defer></script>
+<script src="charts-gespart-total.js" defer></script>
 <script src="charts-poc.js" defer></script>
 <script src="charts-longshort.js" defer></script>
 <script src="charts-longshortaudio.js" defer></script>
@@ -212,6 +214,25 @@
                 </ul>
             </div>
         </div>
+
+        <div class="pie carousel-container">
+            <h3>Geld gespart</h3>
+            <div class="carousel-dots">
+                <button class="dot active" aria-label="Slide 1"></button>
+                <button class="dot" aria-label="Slide 2"></button>
+            </div>
+            <div class="carousel-track-container">
+                <ul class="carousel-track">
+                <li class="carousel-slide current-slide">
+              		<canvas id="gespartChart"></canvas>             
+                </li>
+                <li class="carousel-slide">
+                  <div id="gespart-summe"></div>
+                </li>
+                </ul>
+            </div>
+        </div>
+
 
 
 
