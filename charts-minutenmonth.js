@@ -7,23 +7,54 @@ document.addEventListener('DOMContentLoaded', () => {
   const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTXx02YVtknMhVpTr2xZL6jVSdCZs4WN4xN98xmeG19i47mqGn3Qlt8vmqsJ_KG76_TNsO0yX0FBEck/pub?gid=1606522008&single=true&output=csv';
 
   fetch(csvUrl)
-    .then(response => response.text())
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return response.text();
+    })
     .then(csvText => {
-      const rows = csvText.trim().split('\n').map(row =>
-        row.split(',').map(cell => cell.trim().replace(/^"|"$/g, ''))
+      const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
+      const rows = lines.map(row =>
+        row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(cell =>
+          cell.trim().replace(/^"|"$/g, '')
+        )
       );
-      const header = rows[0];
+      const header = rows[0].map(h => h.trim());
 
       const monthIndex = header.indexOf('Monat');
       const minutenmonthIndex = header.indexOf('Anzahl');
+      const yearIndex = header.indexOf('Jahr');
+      const dateIndex = header.indexOf('Datum');
+
+      if (monthIndex === -1 || minutenmonthIndex === -1) {
+        throw new Error(`Spalten nicht gefunden: ${header.join(', ')}`);
+      }
 
       const labels = [];
       const minutenmonthData = [];
 
       for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
-        labels.push(row[monthIndex]);
-        const minutenmonth = parseFloat(row[minutenmonthIndex]) || 0;
+        const label = row[monthIndex];
+        if (!label) continue;
+
+        const yearValue =
+          yearIndex !== -1
+            ? row[yearIndex]
+            : dateIndex !== -1
+              ? (row[dateIndex].match(/\b(20\d{2})\b/)?.[1] ?? '2027')
+              : '2027';
+
+        if (yearValue !== '2027') continue;
+
+        const normalizedMonth = String(label).trim().toLowerCase();
+        const isDecember = ['12', 'd', 'dez', 'dezember'].includes(normalizedMonth);
+
+        const parsedValue = parseFloat(String(row[minutenmonthIndex] ?? '').replace(',', '.'));
+        const minutenmonth = isDecember ? 0 : (Number.isFinite(parsedValue) ? parsedValue : 0);
+
+        labels.push(label);
         minutenmonthData.push(minutenmonth);
       }
 
@@ -43,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
           ) {
             activeIndexMinuten = index;
           } else {
-            const elements = chartMinutenmonth.getElementsAtEventForMode(event, 'nearest', {intersect: true}, false);
+            const elements = chartMinutenmonth.getElementsAtEventForMode(event, 'nearest', { intersect: true }, false);
             if (elements.length > 0) {
               activeIndexMinuten = elements[0].index;
             } else {
@@ -72,7 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
           y: {
             display: false,
             min: 0,
-            max: 3500,
+            max: Math.max(3500, ...minutenmonthData),
             grid: { display: true },
             ticks: {
               display: true,

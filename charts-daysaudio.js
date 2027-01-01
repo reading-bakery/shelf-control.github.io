@@ -26,7 +26,15 @@ document.addEventListener('DOMContentLoaded', () => {
             .catch(error => console.error('Error fetching data for daysaudioChart:', error));
     }
 
+    function is2026Date(dateStr) {
+        const parts = dateStr.split(/[.\-\/]/);
+        if (parts.length !== 3) return false;
+        const year = parts[2].length === 4 ? Number(parts[2]) : Number(parts[0]);
+        return year === 2026;
+    }
+
     function parseCSV(csv) {
+        aggregatedData = {};
         const lines = csv.split('\n');
         for (let i = 1; i < lines.length; i++) {
             const line = lines[i].trim();
@@ -36,6 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const timestampStr = columns[0].trim();
                 const minutes = parseInt(columns[3].trim(), 10);
                 const datePart = timestampStr.split(' ')[0];
+
+                if (is2026Date(datePart)) continue;
 
                 if (!isNaN(minutes)) {
                     if (!aggregatedData[datePart]) aggregatedData[datePart] = 0;
@@ -55,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function drawChart() {
-        // 🔹 Nur vorhandene Daten, aber chronologisch korrekt sortiert
+        // 🔹 Nur vorhandene Daten (ohne 2026), aber chronologisch korrekt sortiert
         const dates = Object.keys(aggregatedData).sort((a, b) => {
             const [dayA, monthA, yearA] = a.split(/[.\-\/]/).map(Number);
             const [dayB, monthB, yearB] = b.split(/[.\-\/]/).map(Number);
