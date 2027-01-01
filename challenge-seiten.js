@@ -1,14 +1,15 @@
 /**
  * @name challenge-seiten.js
- * @description CSV-Daten summieren, Kreisdiagramm und linearer Graph mit dynamischer Skalierung, Pokal-Marker und Ziel-Fläche.
+ * @description Lese-Challenge Seiten - Rendert Kreis und Graph in die entsprechenden Container.
+ * Struktur und Logik angelehnt an challenge-books.js, mit beibehaltenen Grün-Farben.
  */
 (function() {
   'use strict';
 
   const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTXx02YVtknMhVpTr2xZL6jVSdCZs4WN4xN98xmeG19i47mqGn3Qlt8vmqsJ_KG76_TNsO0yX0FBEck/pub?gid=62129941&single=true&output=csv";
   const GOAL = 22000;
-  const TARGET_CIRCLE_ID = 'pages-circle';
   const TARGET_GRAPH_ID = 'pages-graph';
+  const TARGET_CIRCLE_ID = 'pages-circle';
 
   async function loadDataAndRender() {
     try {
@@ -26,158 +27,146 @@
       const results = Papa.parse(csvText, { header: true, skipEmptyLines: true, dynamicTyping: true });
       if (!results.data || results.data.length === 0) throw new Error("Keine Daten in CSV");
 
-      const totalPagesRead = results.data.reduce((sum, row) => {
+      const current = results.data.reduce((sum, row) => {
         const keys = Object.keys(row);
         return sum + (parseInt(row[keys[1]], 10) || 0);
       }, 0);
 
       const today = new Date();
       const startOfYear = new Date(today.getFullYear(), 0, 1);
-      const dayOfYear = Math.floor((today - startOfYear)/(1000*60*60*24)) + 1;
+      const dayOfYear = Math.floor((today - startOfYear) / (1000 * 60 * 60 * 24)) + 1;
 
-      const avgPerDay = totalPagesRead / dayOfYear;
+      const avgPerDay = current / dayOfYear;
       const predictedDay = Math.ceil(GOAL / avgPerDay);
       const finalProjection = Math.round(avgPerDay * 365);
 
-      renderProgressCircle(totalPagesRead, GOAL, dayOfYear);
-      renderLinearGraph(dayOfYear, totalPagesRead, GOAL, avgPerDay, predictedDay, finalProjection);
+      renderProgressCircle(current, GOAL, dayOfYear);
+      renderLinearGraph(dayOfYear, current, GOAL, avgPerDay, predictedDay, finalProjection);
 
     } catch (error) {
-      console.error("Fehler beim Laden oder Verarbeiten der Daten:", error);
+      console.error("Fehler in challenge-seiten.js:", error);
     }
   }
 
-  // --- Kreisdiagramm ---
   function renderProgressCircle(current, goal, dayOfYear) {
-    const percent = ((current / goal) * 100).toFixed(1);
     const container = document.getElementById(TARGET_CIRCLE_ID);
     if (!container) return;
     container.innerHTML = "";
 
-    const daysInYear = 365;
-    const targetAtThisTime = Math.round(goal * (dayOfYear / daysInYear));
+    const percent = ((current / goal) * 100).toFixed(1);
+    const targetAtThisTime = Math.round(goal * (dayOfYear / 365));
     const delta = current - targetAtThisTime;
 
     const deltaText = delta === 0 ? "Genau im Plan!" : delta > 0 ? `+${delta} Vorsprung` : `-${Math.abs(delta)} Rückstand`;
     const deltaColor = delta === 0 ? "white" : delta > 0 ? "#13c913" : "#FF4500";
 
-    const size = 220, strokeWidth = 30;
-    const radius = (size - strokeWidth)/2;
+    const size = 220, strokeWidth = 30, radius = (size - strokeWidth) / 2;
     const circumference = 2 * Math.PI * radius;
-    const offset = circumference * (1 - Math.min(percent,100)/100);
+    const offset = circumference * (1 - Math.min(percent, 100) / 100);
     const svgns = "http://www.w3.org/2000/svg";
 
-    const svg = document.createElementNS(svgns,"svg");
+    const svg = document.createElementNS(svgns, "svg");
     svg.setAttribute("width", size); svg.setAttribute("height", size);
     svg.style.transform = "rotate(-90deg)";
 
-    const bgCircle = document.createElementNS(svgns,"circle");
-    bgCircle.setAttribute("cx", size/2); bgCircle.setAttribute("cy", size/2); bgCircle.setAttribute("r", radius);
-    bgCircle.setAttribute("stroke", "#353434"); bgCircle.setAttribute("stroke-width", strokeWidth); bgCircle.setAttribute("fill","none");
+    const defs = document.createElementNS(svgns, "defs");
+    const gradient = document.createElementNS(svgns, "linearGradient");
+    gradient.setAttribute("id", "greenGradient");
+    const stop1 = document.createElementNS(svgns, "stop"); stop1.setAttribute("offset", "0%"); stop1.setAttribute("stop-color", "#025a2aff");
+    const stop2 = document.createElementNS(svgns, "stop"); stop2.setAttribute("offset", "100%"); stop2.setAttribute("stop-color", "#4bd886");
+    gradient.append(stop1, stop2); defs.appendChild(gradient); svg.appendChild(defs);
+
+    const bgCircle = document.createElementNS(svgns, "circle");
+    bgCircle.setAttribute("cx", size / 2); bgCircle.setAttribute("cy", size / 2); bgCircle.setAttribute("r", radius);
+    bgCircle.setAttribute("stroke", "#353434"); bgCircle.setAttribute("stroke-width", strokeWidth); bgCircle.setAttribute("fill", "none");
     svg.appendChild(bgCircle);
 
-    const defs = document.createElementNS(svgns,"defs");
-    const linearGradient = document.createElementNS(svgns,"linearGradient");
-    linearGradient.setAttribute("id","greenGradient");
-    const stop1 = document.createElementNS(svgns,"stop"); stop1.setAttribute("offset","0%"); stop1.setAttribute("stop-color","#025a2aff");
-    const stop2 = document.createElementNS(svgns,"stop"); stop2.setAttribute("offset","100%"); stop2.setAttribute("stop-color","#4bd886");
-    linearGradient.appendChild(stop1); linearGradient.appendChild(stop2);
-    defs.appendChild(linearGradient); svg.appendChild(defs);
-
-    const progressCircle = document.createElementNS(svgns,"circle");
-    progressCircle.setAttribute("cx", size/2); progressCircle.setAttribute("cy", size/2); progressCircle.setAttribute("r", radius);
+    const progressCircle = document.createElementNS(svgns, "circle");
+    progressCircle.setAttribute("cx", size / 2); progressCircle.setAttribute("cy", size / 2); progressCircle.setAttribute("r", radius);
     progressCircle.setAttribute("stroke", "url(#greenGradient)"); progressCircle.setAttribute("stroke-width", strokeWidth);
-    progressCircle.setAttribute("fill","none"); progressCircle.setAttribute("stroke-dasharray", circumference);
-    progressCircle.setAttribute("stroke-dashoffset", offset); progressCircle.setAttribute("stroke-linecap","round");
+    progressCircle.setAttribute("fill", "none"); progressCircle.setAttribute("stroke-dasharray", circumference);
+    progressCircle.setAttribute("stroke-dashoffset", offset); progressCircle.setAttribute("stroke-linecap", "round");
     svg.appendChild(progressCircle);
 
-    const textGroup = document.createElementNS(svgns,"g");
-    textGroup.setAttribute("transform", `translate(${size/2}, ${size/2}) rotate(90)`);
+    const textGroup = document.createElementNS(svgns, "g");
+    textGroup.setAttribute("transform", `translate(${size / 2}, ${size / 2}) rotate(90)`);
 
-    const text1 = document.createElementNS(svgns,"text");
-    text1.setAttribute("text-anchor","middle"); text1.setAttribute("y","-15");
-    text1.setAttribute("font-size","18"); text1.setAttribute("fill","white");
-    text1.setAttribute("font-family","Dosis, sans-serif");
-    text1.textContent = `${current.toLocaleString('de-DE')} von ${goal.toLocaleString('de-DE')}`;
+    // --- TEXT-BLOCK MIT KOMPAKTEN ABSTÄNDEN ---
 
-    const text2 = document.createElementNS(svgns,"text");
-    text2.setAttribute("text-anchor","middle"); text2.setAttribute("y","5");
-    text2.setAttribute("font-size","12"); text2.setAttribute("fill","white");
-    text2.setAttribute("font-family","Dosis, sans-serif");
-    text2.textContent = "Seiten gelesen.";
+    // Obere Zeile: Stand
+    const t1 = document.createElementNS(svgns, "text");
+    t1.setAttribute("text-anchor", "middle"); t1.setAttribute("y", "-18");
+    t1.setAttribute("font-size", "18"); t1.setAttribute("fill", "white"); t1.setAttribute("font-family", "Dosis, sans-serif");
+    t1.textContent = `${current.toLocaleString('de-DE')} von ${goal.toLocaleString('de-DE')}`;
 
-    const textPercent = document.createElementNS(svgns,"text");
-    textPercent.setAttribute("text-anchor","middle"); textPercent.setAttribute("y","30");
-    textPercent.setAttribute("font-size","22"); textPercent.setAttribute("fill","white");
-    textPercent.setAttribute("font-family","Dosis, sans-serif");
-    textPercent.textContent = `${percent}%`;
+    // Mittlere Zeile: Label
+    const tLabel = document.createElementNS(svgns, "text");
+    tLabel.setAttribute("text-anchor", "middle"); tLabel.setAttribute("y", "2");
+    tLabel.setAttribute("font-size", "12"); tLabel.setAttribute("fill", "white"); tLabel.setAttribute("font-family", "Dosis, sans-serif");
+    tLabel.textContent = "Seiten gelesen.";
 
-    const textDelta = document.createElementNS(svgns,"text");
-    textDelta.setAttribute("text-anchor","middle"); textDelta.setAttribute("y","50");
-    textDelta.setAttribute("font-size","14"); textDelta.setAttribute("fill", deltaColor);
-    textDelta.setAttribute("font-family","Dosis, sans-serif");
-    textDelta.textContent = deltaText;
+    // Untere Zeile 1: Prozent
+    const tPercent = document.createElementNS(svgns, "text");
+    tPercent.setAttribute("text-anchor", "middle"); tPercent.setAttribute("y", "25");
+    tPercent.setAttribute("font-size", "22"); tPercent.setAttribute("fill", "white"); tPercent.setAttribute("font-family", "Dosis, sans-serif");
+    tPercent.textContent = `${percent}%`;
 
-    textGroup.append(text1, text2, textPercent, textDelta);
-    svg.appendChild(textGroup);
+    // Untere Zeile 2: Delta
+    const tDelta = document.createElementNS(svgns, "text");
+    tDelta.setAttribute("text-anchor", "middle"); tDelta.setAttribute("y", "42");
+    tDelta.setAttribute("font-size", "14"); tDelta.setAttribute("fill", deltaColor); tDelta.setAttribute("font-family", "Dosis, sans-serif");
+    tDelta.textContent = deltaText;
+
+    textGroup.append(t1, tLabel, tPercent, tDelta); svg.appendChild(textGroup);
     container.appendChild(svg);
   }
 
-  // --- Linearer Graph ---
   function renderLinearGraph(dayOfYear, current, goal, avgPerDay, predictedDay, finalProjection) {
     const container = document.getElementById(TARGET_GRAPH_ID);
     if (!container) return;
     container.innerHTML = "";
 
     const width = 350, height = 220, padding = 30, axisYOffset = 50, svgns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgns,"svg");
+    const svg = document.createElementNS(svgns, "svg");
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
-    const maxY = Math.max(goal, finalProjection);
-    const xScale = (width - 2*padding) / 365;
+    const maxY = Math.max(goal, finalProjection, 1);
+    const xScale = (width - 2 * padding) / 365;
     const yScale = (height - padding - axisYOffset) / maxY;
 
-    // --- NEU: ACHSENBESCHRIFTUNG "SEITEN" AN DER X-ACHSE ---
+    const lastX = padding + dayOfYear * xScale;
+    const lastY = height - axisYOffset - current * yScale;
+
     const xAxisLabel = document.createElementNS(svgns, "text");
-    xAxisLabel.setAttribute("x", width - padding); 
-    xAxisLabel.setAttribute("y", height - axisYOffset + 20); // Leicht unter der X-Achse
-    xAxisLabel.setAttribute("fill", "white");
-    xAxisLabel.setAttribute("font-size", "18");
-    xAxisLabel.setAttribute("font-family", "Dosis");
-    xAxisLabel.setAttribute("text-anchor", "end");
-    xAxisLabel.textContent = "Seiten";
+    xAxisLabel.setAttribute("x", width - padding); xAxisLabel.setAttribute("y", height - axisYOffset + 20);
+    xAxisLabel.setAttribute("fill", "white"); xAxisLabel.setAttribute("font-size", "18"); xAxisLabel.setAttribute("font-family", "Dosis");
+    xAxisLabel.setAttribute("text-anchor", "end"); xAxisLabel.textContent = "Seiten";
     svg.appendChild(xAxisLabel);
 
-    // Achsen
-    const lineGen = (x1,y1,x2,y2) => {
-      const l = document.createElementNS(svgns,"line");
-      l.setAttribute("x1",x1); l.setAttribute("y1",y1); l.setAttribute("x2",x2); l.setAttribute("y2",y2);
-      l.setAttribute("stroke","white"); return l;
+    const lineGen = (x1, y1, x2, y2) => {
+      const el = document.createElementNS(svgns, "line");
+      el.setAttribute("x1", x1); el.setAttribute("y1", y1); el.setAttribute("x2", x2); el.setAttribute("y2", y2);
+      el.setAttribute("stroke", "white"); return el;
     };
-    svg.append(lineGen(padding, height-axisYOffset, width-padding, height-axisYOffset), lineGen(padding, padding, padding, height-axisYOffset));
+    svg.append(lineGen(padding, height - axisYOffset, width - padding, height - axisYOffset), lineGen(padding, padding, padding, height - axisYOffset));
 
-    // Flächen: IST
-    const fillPoints = [`${padding},${height-axisYOffset}`];
-    for(let i=0; i<=dayOfYear; i++) fillPoints.push(`${padding + i*xScale},${height - axisYOffset - avgPerDay*i*yScale}`);
-    fillPoints.push(`${padding + dayOfYear*xScale},${height-axisYOffset}`);
-    const fillPoly = document.createElementNS(svgns,"polygon");
-    fillPoly.setAttribute("points", fillPoints.join(" ")); fillPoly.setAttribute("fill","rgba(2,90,42,0.2)");
+    const fillPoints = [`${padding},${height - axisYOffset}`];
+    for (let i = 0; i <= dayOfYear; i++) fillPoints.push(`${padding + i * xScale},${height - axisYOffset - avgPerDay * i * yScale}`);
+    fillPoints.push(`${lastX},${height - axisYOffset}`);
+    const fillPoly = document.createElementNS(svgns, "polygon");
+    fillPoly.setAttribute("points", fillPoints.join(" ")); fillPoly.setAttribute("fill", "rgba(2,90,42,0.2)");
     svg.appendChild(fillPoly);
 
-    // Flächen: PROGNOSE bis Ziel
-    const lastX = padding + dayOfYear*xScale, lastY = height - axisYOffset - current*yScale;
-    const goalDayX = padding + Math.min(predictedDay,365)*xScale, goalY = height - axisYOffset - goal*yScale;
-    const predFill = document.createElementNS(svgns,"polygon");
-    predFill.setAttribute("points", [`${lastX},${height-axisYOffset}`, `${lastX},${lastY}`, `${goalDayX},${goalY}`, `${goalDayX},${height-axisYOffset}`].join(" "));
-    predFill.setAttribute("fill","rgba(75,216,134,0.2)");
+    const goalDayX = padding + Math.min(predictedDay, 365) * xScale, goalY = height - axisYOffset - goal * yScale;
+    const predFill = document.createElementNS(svgns, "polygon");
+    predFill.setAttribute("points", [`${lastX},${height - axisYOffset}`, `${lastX},${lastY}`, `${goalDayX},${goalY}`, `${goalDayX},${height - axisYOffset}`].join(" "));
+    predFill.setAttribute("fill", "rgba(75,216,134,0.2)");
     svg.appendChild(predFill);
 
-    // Bereich: ÜBERSCHUSS (Gelb)
     if (finalProjection > goal) {
-      const endYearX = padding + 365 * xScale;
-      const endYearY = height - axisYOffset - finalProjection * yScale;
+      const endYearX = padding + 365 * xScale, endYearY = height - axisYOffset - finalProjection * yScale;
       const surplusFill = document.createElementNS(svgns, "polygon");
-      surplusFill.setAttribute("points", [`${goalDayX},${height-axisYOffset}`, `${goalDayX},${goalY}`, `${endYearX},${endYearY}`, `${endYearX},${height-axisYOffset}`].join(" "));
+      surplusFill.setAttribute("points", [`${goalDayX},${height - axisYOffset}`, `${goalDayX},${goalY}`, `${endYearX},${endYearY}`, `${endYearX},${height - axisYOffset}`].join(" "));
       surplusFill.setAttribute("fill", "rgba(255, 215, 0, 0.25)");
       svg.appendChild(surplusFill);
 
@@ -195,40 +184,35 @@
       dotLine.setAttribute("stroke-dasharray", "2,4"); svg.appendChild(dotLine);
     }
 
-    // --- IST-WERT ANZEIGE ---
     const currentValText = document.createElementNS(svgns, "text");
     currentValText.setAttribute("x", lastX); currentValText.setAttribute("y", lastY - 10);
     currentValText.setAttribute("fill", "#4bd886"); currentValText.setAttribute("font-size", "20");
     currentValText.setAttribute("font-weight", "bold"); currentValText.setAttribute("font-family", "Dosis");
-    currentValText.setAttribute("text-anchor", "middle"); currentValText.textContent = current;
+    currentValText.setAttribute("text-anchor", "middle"); currentValText.textContent = current.toLocaleString('de-DE');
     svg.appendChild(currentValText);
 
-
-    // Linien: Ist & Prognose
     const linePoints = [];
-    for(let i=0; i<=dayOfYear; i++) linePoints.push(`${padding + i*xScale},${height - axisYOffset - avgPerDay*i*yScale}`);
-    const poly = document.createElementNS(svgns,"polyline");
-    poly.setAttribute("points", linePoints.join(" ")); poly.setAttribute("fill","none");
-    poly.setAttribute("stroke","#025a2aff"); poly.setAttribute("stroke-width","2");
+    for (let i = 0; i <= dayOfYear; i++) linePoints.push(`${padding + i * xScale},${height - axisYOffset - avgPerDay * i * yScale}`);
+    const poly = document.createElementNS(svgns, "polyline");
+    poly.setAttribute("points", linePoints.join(" ")); poly.setAttribute("fill", "none");
+    poly.setAttribute("stroke", "#025a2aff"); poly.setAttribute("stroke-width", "3");
     svg.appendChild(poly);
 
-    const pLine = document.createElementNS(svgns,"line");
+    const pLine = document.createElementNS(svgns, "line");
     pLine.setAttribute("x1", lastX); pLine.setAttribute("y1", lastY);
     pLine.setAttribute("x2", goalDayX); pLine.setAttribute("y2", goalY);
-    pLine.setAttribute("stroke","#4bd886"); pLine.setAttribute("stroke-width","2"); pLine.setAttribute("stroke-dasharray","5,5");
+    pLine.setAttribute("stroke", "#4bd886"); pLine.setAttribute("stroke-width", "2"); pLine.setAttribute("stroke-dasharray", "5,5");
     svg.appendChild(pLine);
 
-    // Ziel-Markierung
     if (predictedDay <= 365) {
-      const gX = padding + predictedDay * xScale, gY = height - axisYOffset - goal * yScale;
       const trophy = document.createElementNS(svgns, "text");
-      trophy.setAttribute("x", gX); trophy.setAttribute("y", gY + 7);
+      trophy.setAttribute("x", goalDayX); trophy.setAttribute("y", goalY + 7);
       trophy.setAttribute("font-size", "20"); trophy.setAttribute("text-anchor", "middle");
       trophy.textContent = "🏆"; svg.appendChild(trophy);
 
-      const monthNames = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+      const monthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
       const label = document.createElementNS(svgns, "text");
-      label.setAttribute("x", gX + 3); label.setAttribute("y", gY + 25);
+      label.setAttribute("x", goalDayX + 3); label.setAttribute("y", goalY + 25);
       label.setAttribute("fill", "orange"); label.setAttribute("font-size", "15");
       label.setAttribute("font-weight", "bold"); label.setAttribute("font-family", "Dosis");
       label.textContent = monthNames[Math.min(11, Math.floor(predictedDay / 30.5))];
