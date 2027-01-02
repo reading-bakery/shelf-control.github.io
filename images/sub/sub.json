@@ -835,6 +835,26 @@
     {
       "isbn": "978-3-455-65027-3",
       "cover": "das-boese-unter-der-sonne.jpg"
+    },
+    {
+      "isbn": "9783455650303",
+      "cover": "die-schattenhand.jpg"
+    },
+    {
+      "isbn": "9783455650303",
+      "cover": "atme.jpg"
+    },
+    {
+      "isbn": "9783455650303",
+      "cover": "blue-sisters.jpg"
+    },
+    {
+      "isbn": "9783455650303",
+      "cover": "yesteryear.jpg"
+    },
+    {
+      "isbn": "9783455650303",
+      "cover": "my-husbands-wife.jpg"
     }
   ]
 }
